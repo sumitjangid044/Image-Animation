@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Living ASCII</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #000;
+      color: #f5f7fb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #000;
+    }
+
+    button { font: inherit; }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 650ms ease, visibility 650ms;
+      background: #000;
+    }
+
+    .screen.is-visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    #landing {
+      display: grid;
+      place-items: center;
+      z-index: 3;
+    }
+
+    .upload-button,
+    .animated-button {
+      border: 1px solid rgba(255,255,255,.72);
+      border-radius: 999px;
+      background: rgba(255,255,255,.94);
+      color: #08090b;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .01em;
+      transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .upload-button {
+      min-width: 144px;
+      padding: 14px 23px;
+    }
+
+    .upload-button:hover,
+    .animated-button:hover {
+      transform: translateY(-2px);
+      background: #fff;
+      box-shadow: 0 8px 32px rgba(255,255,255,.2);
+    }
+
+    button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 4px;
+    }
+
+    #file-input { display: none; }
+
+    #preview {
+      z-index: 2;
+      display: grid;
+      place-items: center;
+    }
+
+    #photo,
+    #video-preview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .preview-shade {
+      position: absolute;
+      inset: 45% 0 0;
+      background: linear-gradient(transparent, rgba(0,0,0,.28));
+      pointer-events: none;
+    }
+
+    #media-error {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      width: min(340px, calc(100vw - 40px));
+      padding: 18px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 16px;
+      background: rgba(15,16,19,.88);
+      color: #f5f7fb;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.6;
+      transform: translate(-50%, -50%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    #media-error[hidden] { display: none; }
+
+    #media-error button {
+      margin-top: 12px;
+      padding: 8px 13px;
+      border: 1px solid rgba(255,255,255,.25);
+      border-radius: 999px;
+      background: rgba(255,255,255,.1);
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .animated-button {
+      position: absolute;
+      z-index: 1;
+      bottom: max(42px, env(safe-area-inset-bottom) + 24px);
+      left: 50%;
+      min-width: 126px;
+      padding: 13px 22px;
+      transform: translateX(-50%);
+    }
+
+    .animated-button:hover { transform: translate(-50%, -2px); }
+
+    #portrait {
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #ascii-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #000;
+    }
+
+    .controls {
+      position: fixed;
+      z-index: 4;
+      top: 50%;
+      right: max(22px, env(safe-area-inset-right) + 14px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 12px;
+      transform: translateY(-50%);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 450ms ease, visibility 450ms;
+    }
+
+    .controls.is-visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .effect-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 7px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px;
+      background: rgba(17,19,23,.66);
+      box-shadow: 0 12px 40px rgba(0,0,0,.28);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .animation-chip {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: rgba(245,247,251,.66);
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 550;
+      letter-spacing: .015em;
+      transition: color 180ms ease, background 180ms ease, border-color 180ms ease;
+    }
+
+    .animation-chip:hover { color: #fff; background: rgba(255,255,255,.07); }
+
+    .animation-chip[aria-pressed="true"] {
+      color: #fff;
+      border-color: rgba(255,255,255,.14);
+      background: rgba(255,255,255,.12);
+    }
+
+    .replay-button,
+    .effects-toggle {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 50%;
+      background: rgba(17,19,23,.7);
+      color: #f7f8fa;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(0,0,0,.28);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: background 180ms ease, transform 180ms ease;
+    }
+
+    .replay-button:hover,
+    .effects-toggle:hover {
+      transform: rotate(-12deg);
+      background: rgba(42,45,52,.84);
+    }
+
+    .replay-button svg,
+    .effects-toggle svg { width: 16px; height: 16px; }
+
+    .effects-toggle {
+      display: none;
+      position: fixed;
+      z-index: 5;
+      right: 16px;
+      bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    #drop-hint {
+      position: fixed;
+      z-index: 10;
+      inset: 16px;
+      display: none;
+      place-items: center;
+      border: 1px dashed rgba(255,255,255,.55);
+      border-radius: 24px;
+      background: rgba(0,0,0,.72);
+      color: #fff;
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    body.is-dragging #drop-hint { display: grid; }
+
+    @media (max-width: 640px) {
+      .controls {
+        top: auto;
+        left: 12px;
+        right: 64px;
+        width: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        transform: none;
+      }
+
+      .effect-panel {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: none;
+        flex-direction: row;
+        gap: 3px;
+        padding: 5px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .effect-panel::-webkit-scrollbar { display: none; }
+
+      .animation-chip {
+        flex: 0 0 auto;
+        min-height: 38px;
+        padding: 0 7px;
+        font-size: 9px;
+      }
+
+      .replay-button { flex: 0 0 38px; width: 38px; height: 38px; }
+      #controls.is-visible ~ .effects-toggle { display: grid; }
+      .controls.is-collapsed .effect-panel { display: none; }
+      .controls.is-collapsed { left: auto; right: 64px; width: auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="landing" class="screen is-visible" aria-label="Upload a photo">
+      <button id="upload-button" class="upload-button" type="button">Upload Photo or Video</button>
+      <input id="file-input" type="file" accept="image/*,video/*">
+    </section>
+
+    <section id="preview" class="screen" aria-label="Photo preview">
+      <img id="photo" alt="Selected photo preview">
+      <video id="video-preview" muted loop playsinline hidden></video>
+      <div class="preview-shade" aria-hidden="true"></div>
+      <div id="media-error" role="status" hidden>
+        This video format is not supported by your browser. Try an H.264 MP4.
+        <br><button id="choose-again" type="button">Choose another file</button>
+      </div>
+      <button id="animated-button" class="animated-button" type="button">Animated</button>
+    </section>
+
+    <section id="portrait" class="screen" aria-label="Animated ASCII portrait">
+      <canvas id="ascii-canvas"></canvas>
+    </section>
+  </main>
+
+  <aside id="controls" class="controls" aria-label="Portrait animation controls">
+    <div class="effect-panel" role="group" aria-label="Choose an animation">
+      <button class="animation-chip" type="button" data-animation="top" aria-pressed="true">↓ Top-down</button>
+      <button class="animation-chip" type="button" data-animation="left" aria-pressed="false">→ Left-right</button>
+      <button class="animation-chip" type="button" data-animation="right" aria-pressed="false">← Right-left</button>
+      <button class="animation-chip" type="button" data-animation="center" aria-pressed="false">◎ Center-out</button>
+      <button class="animation-chip" type="button" data-animation="diagonal" aria-pressed="false">↘ Diagonal</button>
+    </div>
+    <button id="replay-button" class="replay-button" type="button" aria-label="Replay animation" title="Replay">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </aside>
+  <button id="effects-toggle" class="effects-toggle" type="button" aria-label="Show effects" aria-expanded="true">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <div id="drop-hint" aria-hidden="true">Drop a photo or video to begin</div>
+
+  <script>
+    (() => {
+      const landing = document.getElementById("landing");
+      const preview = document.getElementById("preview");
+      const portrait = document.getElementById("portrait");
+      const photo = document.getElementById("photo");
+      const videoPreview = document.getElementById("video-preview");
+      const mediaError = document.getElementById("media-error");
+      const animatedButton = document.getElementById("animated-button");
+      const input = document.getElementById("file-input");
+      const canvas = document.getElementById("ascii-canvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const controls = document.getElementById("controls");
+      const animationButtons = [...document.querySelectorAll(".animation-chip")];
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      const sampleCanvas = document.createElement("canvas");
+      const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+      const cellWidth = 5;
+      const cellHeight = 6;
+      let media = null;
+      let mediaType = "";
+      let mediaUrl = "";
+      let pixels = null;
+      let foregroundMask = null;
+      let backgroundColor = [0, 0, 0];
+      let backgroundLuminance = 0;
+      let subjectIsDarker = false;
+      let subjectLuminanceLow = 0;
+      let subjectLuminanceHigh = 255;
+      let sourceBounds = null;
+      let columns = 0;
+      let rows = 0;
+      let animationStyle = "top";
+      let animationStart = 0;
+      let lastSampleAt = -Infinity;
+      let frameId = 0;
+      let dpr = 1;
+      let pointerX = 0;
+      let pointerY = 0;
+      let targetX = 0;
+      let targetY = 0;
+      let dragDepth = 0;
+
+      function showScreen(active) {
+        [landing, preview, portrait].forEach(screen => {
+          screen.classList.toggle("is-visible", screen === active);
+        });
+      }
+
+      function setMedia(element, type, url) {
+        if (mediaType === "video") videoPreview.pause();
+        if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+        media = element;
+        mediaType = type;
+        mediaUrl = url;
+        lastSampleAt = -Infinity;
+        mediaError.hidden = true;
+        animatedButton.hidden = false;
+        photo.hidden = type !== "image";
+        videoPreview.hidden = type !== "video";
+        if (type === "video") {
+          videoPreview.play().catch(error => console.error("Video playback could not start.", error));
+        }
+        showScreen(preview);
+        controls.classList.remove("is-visible");
+        resizeCanvas();
+      }
+
+      function useMedia(file) {
+        if (!file || (!file.type.startsWith("image/") && !file.type.startsWith("video/"))) return;
+        const url = URL.createObjectURL(file);
+        if (file.type.startsWith("video/")) {
+          videoPreview.src = url;
+          videoPreview.onloadeddata = () => setMedia(videoPreview, "video", url);
+          videoPreview.onerror = () => {
+            URL.revokeObjectURL(url);
+            if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+            mediaUrl = "";
+            media = null;
+            mediaType = "";
+            videoPreview.pause();
+            videoPreview.removeAttribute("src");
+            videoPreview.hidden = true;
+            photo.hidden = true;
+            animatedButton.hidden = true;
+            mediaError.hidden = false;
+            controls.classList.remove("is-visible");
+            showScreen(preview);
+            console.error("The selected video could not be loaded.");
+          };
+          videoPreview.load();
+          return;
+        }
+        const nextImage = new Image();
+        nextImage.onload = () => {
+          photo.src = url;
+          setMedia(nextImage, "image", url);
+        };
+        nextImage.onerror = () => {
+          URL.revokeObjectURL(url);
+          console.error("The selected image could not be loaded.");
+        };
+        nextImage.src = url;
+      }
+
+      document.getElementById("upload-button").addEventListener("click", () => input.click());
+      document.getElementById("choose-again").addEventListener("click", () => input.click());
+      input.addEventListener("change", event => {
+        useMedia(event.target.files[0]);
+        input.value = "";
+      });
+
+      ["dragenter", "dragover"].forEach(type => {
+        document.addEventListener(type, event => {
+          event.preventDefault();
+          dragDepth++;
+          document.body.classList.add("is-dragging");
+        });
+      });
+      document.addEventListener("dragleave", event => {
+        event.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (!dragDepth) document.body.classList.remove("is-dragging");
+      });
+      document.addEventListener("drop", event => {
+        event.preventDefault();
+        dragDepth = 0;
+        document.body.classList.remove("is-dragging");
+        useMedia(event.dataTransfer.files[0]);
+      });
+
+      function getMediaSize() {
+        if (!media) return { width: 0, height: 0 };
+        return mediaType === "video"
+          ? { width: videoPreview.videoWidth, height: videoPreview.videoHeight }
+          : { width: media.naturalWidth, height: media.naturalHeight };
+      }
+
+      function buildForegroundMask() {
+        const total = columns * rows;
+        const foreground = new Uint8Array(total);
+        const { left, top, right, bottom } = sourceBounds;
+        const edge = [];
+        const luminanceAt = index =>
+          pixels[index] * .2126 + pixels[index + 1] * .7152 + pixels[index + 2] * .0722;
+
+        for (let x = left; x < right; x++) {
+          for (const y of [top, bottom - 1]) {
+            const index = (y * columns + x) * 4;
+            edge.push([pixels[index], pixels[index + 1], pixels[index + 2]]);
+          }
+        }
+        for (let y = top + 1; y < bottom - 1; y++) {
+          for (const x of [left, right - 1]) {
+            const index = (y * columns + x) * 4;
+            edge.push([pixels[index], pixels[index + 1], pixels[index + 2]]);
+          }
+        }
+        if (!edge.length) {
+          foregroundMask = foreground;
+          return;
+        }
+
+        const median = values => {
+          values.sort((a, b) => a - b);
+          return values[Math.floor(values.length / 2)];
+        };
+        backgroundColor = [0, 1, 2].map(channel => median(edge.map(color => color[channel])));
+        const edgeLuminances = edge.map(color => color[0] * .2126 + color[1] * .7152 + color[2] * .0722);
+        backgroundLuminance = median(edgeLuminances);
+        let centerLuminance = 0;
+        let centerCount = 0;
+        const centerLeft = Math.floor(columns * .35);
+        const centerRight = Math.ceil(columns * .65);
+        const centerTop = Math.floor(rows * .2);
+        const centerBottom = Math.ceil(rows * .8);
+        for (let y = Math.max(top, centerTop); y < Math.min(bottom, centerBottom); y += 2) {
+          for (let x = Math.max(left, centerLeft); x < Math.min(right, centerRight); x += 2) {
+            centerLuminance += luminanceAt((y * columns + x) * 4);
+            centerCount++;
+          }
+        }
+        subjectIsDarker = centerCount > 0 && centerLuminance / centerCount < backgroundLuminance;
+
+        const edgeSpread = median(edge.map(color => Math.hypot(
+          color[0] - backgroundColor[0],
+          color[1] - backgroundColor[1],
+          color[2] - backgroundColor[2]
+        )));
+        const tolerance = Math.min(96, Math.max(32, edgeSpread * 2 + 16));
+        const toleranceSquared = tolerance * tolerance;
+        const backgroundCandidate = new Uint8Array(total);
+        for (let y = top; y < bottom; y++) {
+          for (let x = left; x < right; x++) {
+            const cell = y * columns + x;
+            const index = cell * 4;
+            const red = pixels[index] - backgroundColor[0];
+            const green = pixels[index + 1] - backgroundColor[1];
+            const blue = pixels[index + 2] - backgroundColor[2];
+            const isBackground = red * red + green * green + blue * blue <= toleranceSquared;
+            backgroundCandidate[cell] = Number(isBackground);
+            foreground[cell] = Number(!isBackground);
+          }
+        }
+
+        const queue = new Uint32Array(total);
+        let head = 0;
+        let tail = 0;
+        const addBackground = cell => {
+          if (backgroundCandidate[cell] && foreground[cell]) {
+            foreground[cell] = 0;
+            queue[tail++] = cell;
+          }
+        };
+        for (let x = left; x < right; x++) {
+          addBackground(top * columns + x);
+          addBackground((bottom - 1) * columns + x);
+        }
+        for (let y = top + 1; y < bottom - 1; y++) {
+          addBackground(y * columns + left);
+          addBackground(y * columns + right - 1);
+        }
+        while (head < tail) {
+          const cell = queue[head++];
+          const x = cell % columns;
+          const y = Math.floor(cell / columns);
+          if (x > left) addBackground(cell - 1);
+          if (x + 1 < right) addBackground(cell + 1);
+          if (y > top) addBackground(cell - columns);
+          if (y + 1 < bottom) addBackground(cell + columns);
+        }
+
+        const tones = new Uint32Array(256);
+        let subjectCount = 0;
+        for (let y = top; y < bottom; y++) {
+          for (let x = left; x < right; x++) {
+            const cell = y * columns + x;
+            if (!foreground[cell]) continue;
+            const index = cell * 4;
+            const red = pixels[index] - backgroundColor[0];
+            const green = pixels[index + 1] - backgroundColor[1];
+            const blue = pixels[index + 2] - backgroundColor[2];
+            if (red * red + green * green + blue * blue <= toleranceSquared * 1.8) continue;
+            const tone = Math.round(luminanceAt(index));
+            tones[tone]++;
+            subjectCount++;
+          }
+        }
+        const percentile = fraction => {
+          const target = Math.floor(subjectCount * fraction);
+          let sum = 0;
+          for (let tone = 0; tone < tones.length; tone++) {
+            sum += tones[tone];
+            if (sum > target) return tone;
+          }
+          return 255;
+        };
+        subjectLuminanceLow = percentile(.08);
+        subjectLuminanceHigh = percentile(.94);
+        foregroundMask = foreground;
+      }
+
+      function sampleMedia(now, force = false) {
+        const { width: sourceWidth, height: sourceHeight } = getMediaSize();
+        if (!sourceWidth || !sourceHeight || !columns || !rows) return;
+        if (mediaType === "video" && !force && now - lastSampleAt < 50) return;
+
+        sampleCtx.fillStyle = "#000";
+        sampleCtx.fillRect(0, 0, columns, rows);
+        const scale = Math.min(columns / sourceWidth, rows / sourceHeight);
+        const drawWidth = sourceWidth * scale;
+        const drawHeight = sourceHeight * scale;
+        const drawX = (columns - drawWidth) / 2;
+        const drawY = (rows - drawHeight) / 2;
+        sampleCtx.drawImage(media, drawX, drawY, drawWidth, drawHeight);
+        sourceBounds = {
+          left: Math.max(0, Math.floor(drawX)),
+          top: Math.max(0, Math.floor(drawY)),
+          right: Math.min(columns, Math.ceil(drawX + drawWidth)),
+          bottom: Math.min(rows, Math.ceil(drawY + drawHeight))
+        };
+        pixels = sampleCtx.getImageData(0, 0, columns, rows).data;
+        buildForegroundMask();
+        lastSampleAt = now;
+      }
+
+      function resizeCanvas() {
+        if (!media) return;
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        columns = Math.ceil(width / cellWidth);
+        rows = Math.ceil(height / cellHeight);
+        sampleCanvas.width = columns;
+        sampleCanvas.height = rows;
+        sampleMedia(performance.now(), true);
+      }
+
+      function startAnimation() {
+        if (!media) return;
+        showScreen(portrait);
+        controls.classList.add("is-visible");
+        if (window.matchMedia("(max-width: 640px)").matches) {
+          controls.classList.add("is-collapsed");
+          document.getElementById("effects-toggle").setAttribute("aria-expanded", "false");
+        }
+        resizeCanvas();
+        animationStart = performance.now();
+        cancelAnimationFrame(frameId);
+        frameId = requestAnimationFrame(drawFrame);
+      }
+
+      function replayAnimation() {
+        if (!media || !portrait.classList.contains("is-visible")) return;
+        animationStart = performance.now();
+        cancelAnimationFrame(frameId);
+        frameId = requestAnimationFrame(drawFrame);
+      }
+
+      animatedButton.addEventListener("click", startAnimation);
+      document.getElementById("replay-button").addEventListener("click", replayAnimation);
+
+      animationButtons.forEach(button => button.addEventListener("click", () => {
+        if (button.dataset.animation === animationStyle) {
+          replayAnimation();
+          return;
+        }
+        animationStyle = button.dataset.animation;
+        animationButtons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+        replayAnimation();
+      }));
+
+      document.getElementById("effects-toggle").addEventListener("click", event => {
+        const collapsed = controls.classList.toggle("is-collapsed");
+        event.currentTarget.setAttribute("aria-expanded", String(!collapsed));
+        event.currentTarget.setAttribute("aria-label", collapsed ? "Show effects" : "Hide effects");
+      });
+
+      window.addEventListener("resize", resizeCanvas, { passive: true });
+      function movePointer(x, y) {
+        targetX = (x / window.innerWidth - .5) * 2;
+        targetY = (y / window.innerHeight - .5) * 2;
+      }
+      window.addEventListener("pointermove", event => movePointer(event.clientX, event.clientY), { passive: true });
+      window.addEventListener("touchmove", event => {
+        if (event.touches[0]) movePointer(event.touches[0].clientX, event.touches[0].clientY);
+      }, { passive: true });
+
+      function easeInOut(value) {
+        return value < .5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
+      }
+
+      function drawFrame(now) {
+        sampleMedia(now);
+        if (!pixels) return;
+        const elapsed = (now - animationStart) / 1000;
+        const revealProgress = Math.min(1, elapsed / (reducedMotion.matches ? .15 : 6));
+        const zoomProgress = Math.max(0, Math.min(1, (elapsed - 6) / 12));
+        const motion = reducedMotion.matches ? .15 : 1;
+        const zoomDrift = Math.sin(Math.max(0, elapsed - 6) * .00024) * .012 * motion * zoomProgress;
+        const zoom = Math.min(1, Math.max(.98,
+          .98 + .02 * easeInOut(zoomProgress) + zoomDrift));
+        const horizontalRoom = Math.min(1, window.innerWidth / 500);
+        const verticalRoom = Math.min(1, window.innerHeight / 700);
+        const floatX = (Math.sin(now * .00031) * 12 + Math.sin(now * .00017 + 1.2) * 4) *
+          motion * horizontalRoom;
+        const floatY = (Math.sin(now * .00024 + .7) * 16 + Math.cos(now * .00013) * 5) *
+          motion * verticalRoom;
+        const lightPulse = 1 + Math.sin(now * .00062) * .7 * motion;
+        pointerX += (targetX - pointerX) * .035;
+        pointerY += (targetY - pointerY) * .035;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+        ctx.save();
+        ctx.translate(window.innerWidth / 2 + pointerX + floatX, window.innerHeight / 2 + pointerY + floatY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-window.innerWidth / 2, -window.innerHeight / 2);
+        for (let row = 0; row < rows; row++) {
+          const y = row * cellHeight + cellHeight / 2;
+          for (let col = 0; col < columns; col++) {
+            let x = col * cellWidth + cellWidth / 2;
+            const cell = row * columns + col;
+            if (!foregroundMask[cell]) continue;
+            const index = cell * 4;
+            const red = pixels[index];
+            const green = pixels[index + 1];
+            const blue = pixels[index + 2];
+            const luminance = red * .2126 + green * .7152 + blue * .0722;
+            const toneRange = subjectLuminanceHigh - subjectLuminanceLow;
+            let light;
+            if (toneRange > 12) {
+              const normalizedTone = Math.max(0, Math.min(1,
+                (luminance - subjectLuminanceLow) / toneRange));
+              light = .3 + .7 * Math.pow(normalizedTone, .78);
+            } else {
+              const directedLuminance = subjectIsDarker
+                ? backgroundLuminance - luminance
+                : luminance - backgroundLuminance;
+              const colorDistance = Math.hypot(
+                red - backgroundColor[0],
+                green - backgroundColor[1],
+                blue - backgroundColor[2]
+              ) / 441.67;
+              const contrast = Math.max(0, directedLuminance / 255, colorDistance * .58);
+              light = Math.pow(Math.min(1, contrast), .78);
+            }
+            if (light < .035) continue;
+
+            const seed = (row * 73856093 ^ col * 19349663) >>> 0;
+            const phase = seed % 6283 / 1000;
+            const shimmer = 1 + Math.sin(now * .002 + phase) * .24 * motion;
+            const normalizedX = x / window.innerWidth;
+            const normalizedY = y / window.innerHeight;
+            const lifeMotion = motion;
+            let revealPosition = normalizedY;
+            if (animationStyle === "left") revealPosition = normalizedX;
+            else if (animationStyle === "right") revealPosition = 1 - normalizedX;
+            else if (animationStyle === "center") {
+              revealPosition = Math.min(1, Math.hypot((normalizedX - .5) * 2, (normalizedY - .5) * 2) / Math.SQRT2);
+            } else if (animationStyle === "diagonal") {
+              revealPosition = (normalizedX + normalizedY) / 2;
+            }
+            const revealNoise = Math.sin(col * 1.73 + row * .91) * .014 +
+              Math.sin(col * .47 - row * 1.27) * .008;
+            const edgeDistance = (revealProgress + revealNoise - revealPosition) *
+              Math.max(window.innerWidth, window.innerHeight);
+            const settled = edgeDistance >= 0;
+            let drawY = y;
+            let alpha = Math.min(.98, Math.min(.98, light * shimmer) * (.58 + lightPulse * .42));
+
+            const flow = revealProgress * lifeMotion;
+            x += flow * (
+              Math.sin(now * .00042 + normalizedY * 8 + Math.sin(normalizedX * 3) * .6) * 7 +
+              Math.sin(now * .00026 - normalizedX * 7 + normalizedY * 2 + phase * .12) * 3
+            );
+            drawY += flow * (
+              Math.sin(now * .00036 + normalizedX * 7 + Math.sin(normalizedY * 3) * .5) * 6 +
+              Math.cos(now * .00023 + normalizedY * 8 + normalizedX * 2 + phase * .1) * 2.5
+            );
+
+            if (!settled) {
+              const dust = (seed % 1000) / 1000;
+              if (dust < .42 || elapsed > 6) continue;
+              const scatter = 1 - revealProgress;
+              const drift = 18 + scatter * 58;
+              if (animationStyle === "top") {
+                drawY -= drift;
+                x += Math.sin(now * .001 + phase) * drift * .35;
+              } else if (animationStyle === "left") {
+                x -= drift;
+                drawY += Math.sin(now * .001 + phase) * drift * .35;
+              } else if (animationStyle === "right") {
+                x += drift;
+                drawY += Math.sin(now * .001 + phase) * drift * .35;
+              } else if (animationStyle === "center") {
+                x += (normalizedX - .5) * drift;
+                drawY += (normalizedY - .5) * drift;
+              } else {
+                x -= drift * .65;
+                drawY -= drift * .65;
+              }
+              x += (dust - .5) * 18;
+              drawY += (dust - .5) * 18 + Math.cos(now * .0013 + phase) * 8;
+              alpha *= .22 + dust * .32;
+            } else if (revealProgress < 1) {
+              alpha *= Math.max(.18, Math.min(1, edgeDistance / 30));
+            }
+
+            ctx.fillStyle = `rgba(218,228,242,${alpha})`;
+            ctx.shadowColor = "rgba(198,220,255,.55)";
+            ctx.shadowBlur = light > .72 ? 4 * (.8 + lightPulse * .2) : 0;
+            const radius = (.45 + light * 1.35) * (.72 + lightPulse * .28);
+            if ((seed % 9 === 0) && light > .52) {
+              const sparkle = radius * 1.45;
+              ctx.beginPath();
+              ctx.moveTo(x, drawY - sparkle);
+              ctx.lineTo(x + sparkle * .28, drawY - sparkle * .28);
+              ctx.lineTo(x + sparkle, drawY);
+              ctx.lineTo(x + sparkle * .28, drawY + sparkle * .28);
+              ctx.lineTo(x, drawY + sparkle);
+              ctx.lineTo(x - sparkle * .28, drawY + sparkle * .28);
+              ctx.lineTo(x - sparkle, drawY);
+              ctx.lineTo(x - sparkle * .28, drawY - sparkle * .28);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.arc(x, drawY, radius, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+        ctx.shadowBlur = 0;
+        frameId = requestAnimationFrame(drawFrame);
+      }
+    })();
+  </script>
+</body>
+</html>
